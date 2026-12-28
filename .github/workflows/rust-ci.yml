@@ -97,12 +97,12 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v6
 
-    - name: Checkout Rive definitions
+    - name: Checkout Rive Rust runtime and definitions
       uses: actions/checkout@v6
       with:
-        repository: rive-app/rive-cpp # rive-runtime
-        sparse-checkout: dev/defs
-        path: rive-cpp
+        repository: rive-app/rive-rs
+        path: rive-rs
+        submodules: recursive
 
     - uses: actions/checkout@v6
       with:
