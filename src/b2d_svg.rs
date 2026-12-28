@@ -6,7 +6,7 @@ pub type ImageCache = HashMap<usize, BLImage>;
 
 pub fn blend2d_logo(ctx: &mut BLContext) -> Result<(), BLErr> {
     //let mut img = BLImage::new(480, 480, BLFormat::BL_FORMAT_PRGB32); // 0xAARRGGBB
-    ctx.clear_all()?;
+    ctx.clear_rect(None)?;
 
     let mut radial = BLGradient::new(&BLRadialGradientValues::new(
         (180, 180).into(), (180, 180).into(), (180.0, 0.)))?;
@@ -149,7 +149,7 @@ pub fn render_nodes(blctx: &mut BLContext, mouse: (f32, f32), parent: &usvg::Gro
                     let transform = BLMatrix2D::new([tm.sx as _, tm.ky as _,
                              tm.kx as _, tm.sy as _, tm.tx as _, tm.ty as _]);
                     blctx.save()?;  blctx.apply_transform(&transform);
-                    let result = blctx.blit_image_d(BLPoint::new(), image, &area);
+                    let result = blctx.blit_image((0, 0).into(), image, &area);
                     result.and(blctx.restore())?;
                 }
                 // https://github.com/linebender/vello_svg/blob/main/src/lib.rs#L212

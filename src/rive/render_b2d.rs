@@ -134,7 +134,7 @@ fn draw_image(blctx: &mut BLContext, image: &super::display_list::Image,
     let previous = blctx.user_transform();
     blctx.apply_transform(&trfm);
     blctx.set_global_alpha(opacity.clamp(0.0, 1.0) as _);
-    let result = blctx.blit_image_d((0.0, 0.0).into(),
+    let result = blctx.blit_image((0, 0).into(),
         image_data, &(0, 0, width, height).into());
     blctx.reset_transform(Some(&previous)); result
 }
