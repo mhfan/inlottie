@@ -693,7 +693,7 @@ impl PerfGraph { #[allow(clippy::new_without_default)]
 
         let fps = if self.que.is_empty() { 0. } else { self.sum / self.que.len() as f32 };
         if let Some(font) = &self.font {
-            blctx.fill_utf8_text_d_rgba32((10., 15.).into(), font,  // XXX:
+            blctx.fill_utf8_text_rgba32((10, 15).into(), font,  // XXX:
                 &format!("{fps:.2} FPS"), (240, 240, 240, 255).into())
                 .expect("failed to draw Blend2D performance text");
         }   blctx.reset_transform(Some(&last_trfm));

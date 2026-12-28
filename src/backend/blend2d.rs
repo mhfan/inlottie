@@ -24,7 +24,7 @@ impl CompositeContext for BLContext {
     fn begin_offscreen(&mut self) -> Result<Self::Offscreen, Self::Error> {
         let size = self.get_target_size();
         let mut layer = BLContext::new(size.width() as _, size.height() as _,
-            BLFormat::BL_FORMAT_PRGB32)?;   layer.clear_all()?;
+            BLFormat::BL_FORMAT_PRGB32)?;   layer.clear_rect(None)?;
         Ok(B2DTarget(Some(core::mem::replace(self, layer))))
     }
 
@@ -45,12 +45,12 @@ impl CompositeContext for BLContext {
         let area: BLRectI = (0, 0, size.width(), size.height()).into();
 
         let mut mask = BLContext::new(size.width() as _, size.height() as _,
-            BLFormat::BL_FORMAT_A8)?;   mask.clear_all()?;
+            BLFormat::BL_FORMAT_A8)?;   mask.clear_rect(None)?;
         let mut initialized = false;
         for item in &layer.masks {
             if matches!(item.mode, MaskMode::None) { continue }
             let mut part = BLContext::new(size.width() as _, size.height() as _,
-                BLFormat::BL_FORMAT_A8)?;   part.clear_all()?;
+                BLFormat::BL_FORMAT_A8)?;   part.clear_rect(None)?;
             part.reset_transform(Some(&transform.0));
             let mut path: Self::VGPath = item.shape.to_path(frame);
             if let Some(expand) = &item.expand {
@@ -64,7 +64,7 @@ impl CompositeContext for BLContext {
                     size.height() as _, BLFormat::BL_FORMAT_A8)?;
                 inverse.fill_all_rgba32(BLRgba32::new(255, 255, 255, 255))?;
                 inverse.set_comp_op(BL_COMP_OP_DST_OUT);
-                inverse.blit_image_d(BLPoint::new(), &image, &area)?;
+                inverse.blit_image((0, 0).into(), &image, &area)?;
                 image = inverse.end()?;
             }
             if !initialized && matches!(item.mode,
@@ -82,14 +82,14 @@ impl CompositeContext for BLContext {
                 MaskMode::Difference => BL_COMP_OP_XOR,
                 MaskMode::None => unreachable!(),
             });
-            mask.blit_image_d(BLPoint::new(), &image, &area)?;
+            mask.blit_image((0, 0).into(), &image, &area)?;
             initialized = true;
         }
         if  initialized {
             let mask = mask.end()?;
             let mut masked = BLContext::from_image(content)?;
             masked.set_comp_op(BL_COMP_OP_DST_IN);
-            masked.blit_image_d(BLPoint::new(), &mask, &area)?;
+            masked.blit_image((0, 0).into(), &mask, &area)?;
             content = masked.end()?;
         }   Ok(content)
     }
@@ -122,11 +122,11 @@ impl CompositeContext for BLContext {
                 }
                 // SAFETY: `alpha` outlives the temporary image and synchronous blit.
                 let mask = unsafe { Self::Image::from_buffer(matte.width(), matte.height(),
-                    BLFormat::BL_FORMAT_A8, &mut alpha, matte.width())?
+                    BLFormat::BL_FORMAT_A8, &mut alpha, matte.width() as i32)?
                 };
-                     masked.blit_image_d(BLPoint::new(), &mask,  &area)?;
-            } else { masked.blit_image_d(BLPoint::new(), &matte, &area)?; }
-        }     else { masked.blit_image_d(BLPoint::new(), &matte, &area)?; }
+                     masked.blit_image((0, 0).into(), &mask,  &area)?;
+            } else { masked.blit_image((0, 0).into(), &matte, &area)?; }
+        }     else { masked.blit_image((0, 0).into(), &matte, &area)?; }
                      masked.end()
     }
 
@@ -134,7 +134,7 @@ impl CompositeContext for BLContext {
         let area: BLRectI = (0, 0, content.width(), content.height()).into();
         self.save()?;   self.set_comp_op(BL_COMP_OP_SRC_OVER);
         self.reset_transform(None);     self.set_global_alpha(1.);
-        let result = self.blit_image_d(BLPoint::new(), &content, &area);
+        let result = self.blit_image((0, 0).into(), &content, &area);
         result.and(self.restore())
     }
     fn discard(&mut self, _: Self::Image) {}
@@ -155,10 +155,10 @@ impl RenderContext for BLContext {
     fn clear_rect_with(&mut self, x: u32, y: u32, w: u32, h: u32,
         color: RGBA) -> Result<(), Self::Error> {
         if color.a < u8::MAX {
-            self.clear_rect_d(&(x, y, w, h).into())?;
+            self.clear_rect(Some(&(x, y, w, h).into()))?;
         }
         if color.a != 0 {
-            self.fill_rect_i_rgba32(&(x, y, w, h).into(), color.into())?;
+            self.fill_rect_rgba32(&(x, y, w, h).into(), color.into())?;
         }   Ok(())
     }
     fn save_state(&mut self) -> Result<Self::State, Self::Error> {
@@ -228,14 +228,14 @@ impl RenderContext for BLContext {
         let height = if 0. < height { height } else { image.height() as _ };
         let area: BLRectI = (0, 0, image.width(), image.height()).into();
         if width == image.width() as f32 && height == image.height() as f32 {
-            self.blit_image_d(BLPoint::new(), &image, &area)
+            self.blit_image((0, 0).into(), &image, &area)
         } else {
             let mut scaled = BLImage::new(width.max(0.) as _,
                 height.max(0.) as _, BLFormat::BL_FORMAT_PRGB32)?;
             scaled.scale(&image, width.max(0.) as _, height.max(0.) as _,
                 intvg::blend2d::BLImageScaleFilter::BL_IMAGE_SCALE_FILTER_BILINEAR)?;
             let area: BLRectI = (0, 0, scaled.width(), scaled.height()).into();
-            self.blit_image_d(BLPoint::new(), &scaled, &area)
+            self.blit_image((0, 0).into(), &scaled, &area)
         }
     }
 }
