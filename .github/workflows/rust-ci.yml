@@ -62,7 +62,7 @@ jobs:
       uses: actions/checkout@v6
       with:
         repository: rive-app/rive-rs
-        ref: 3d26aa1c3865260e5ef9751ad0172dcc197ff8eb
+        ref: 20835bfc6841f80d645e70041625c0f198299347
         submodules: recursive
         path: rive-rs
 
@@ -103,7 +103,7 @@ jobs:
       uses: actions/checkout@v6
       with:
         repository: rive-app/rive-cpp # rive-runtime
-        ref: f5cfee3a5d6a6728167b58a71b47455ace063690
+        ref: 24c6b5db10b458f179a8abc3b91d2824ecd96042
         sparse-checkout: dev/defs
         path: rive-cpp
 
