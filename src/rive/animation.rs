@@ -70,7 +70,7 @@ pub(super) fn build_animations(file: &RiveFile, context_start: usize, context_en
         }
         object_ids::KEYED_OBJECT => {
             let target = context_start.checked_add(
-                uint(object, property_ids::KEYEDOBJECT_OBJECTID)? as usize);
+                uint(object, property_ids::OBJECTID)? as usize);
             current_component = target.and_then(|index|
                 obj_comps.get(index).copied().flatten());
             current_type = target.and_then(|index| file.ocoll.get(index))

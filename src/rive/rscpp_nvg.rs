@@ -58,12 +58,6 @@ impl<T: Renderer + 'static> renderer::Renderer for RiveNVG<T> { // aka Femtovg
             &TM2D::new(trfm[0], trfm[1], trfm[2], trfm[3], trfm[4], trfm[5]));
     }
 
-    fn modulate_opacity(&mut self, opacity: f32) {
-        let value = (self.opacity.last().copied().unwrap_or(1.) * opacity).max(0.);
-        *self.opacity.last_mut().unwrap() = value;
-        self.canvas.set_global_alpha(value);
-    }
-
     fn draw_path(&mut self, path: &Self::Path, paint: &Self::Paint) {
         let inner = if path.1 != FillRule::NonZero {
             Some(paint.inner.clone().with_fill_rule(path.1)) } else { None };

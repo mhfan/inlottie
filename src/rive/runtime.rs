@@ -100,7 +100,7 @@ impl ComponentGeom {
             (Self::Parametric { params, .. }, TrackValue::Uint(value)) =>
                 params.set_uint(prop_id, value),
             (Self::Points { closed, .. }, TrackValue::Bool(value))
-                if prop_id == property_ids::POINTSCOMMONPATH_ISCLOSED =>
+                if prop_id == property_ids::POINTSPATH_ISCLOSED =>
                 Some(replace_changed(closed, value)),
             _ => None,
         };
@@ -157,43 +157,11 @@ impl ComponentImage {
 }
 
 #[derive(Debug)] struct ComponentNestedHost {
-    paused: bool, speed: f32, quantize: f32, carry: f32,
 }
 
 impl ComponentNestedHost {
-    fn set(&mut self, prop_id: u32, value: TrackValue) -> bool {
-        match (prop_id, value) {
-            (property_ids::ISPAUSED, TrackValue::Bool(value)) =>
-                { self.paused = value; true }
-            (property_ids::NESTEDARTBOARD_SPEED, TrackValue::Scalar(value)) =>
-                { self.speed = value; true }
-            (property_ids::NESTEDARTBOARD_QUANTIZE, TrackValue::Scalar(value)) =>
-                { self.quantize = value; true }
-            _ => false,
-        }
-    }
-
     fn elapsed(&mut self, delta: f32) -> Option<f32> {
-        if self.paused { return None }
-        let delta = delta * self.speed;
-        if self.quantize <= 0.0 { return Some(delta) }
-        self.carry += delta;
-        let interval = self.quantize.recip();
-        if self.carry.abs() <= interval { return Some(0.0) }
-        let elapsed = (self.carry / interval).trunc() * interval;
-        self.carry -= elapsed; Some(elapsed)
-    }
-}
-
-#[derive(Debug)] struct ComponentNestedOrigin(Point);
-
-impl ComponentNestedOrigin {
-    fn set(&mut self, prop_id: u32, value: f32) -> bool {
-        match prop_id {
-            property_ids::NESTEDARTBOARDORIGIN_ORIGINX => self.0.x = value,
-            property_ids::NESTEDARTBOARDORIGIN_ORIGINY => self.0.y = value,
-            _ => return false,
-        }   true
+        Some(delta)
     }
 }
 
@@ -231,7 +199,6 @@ impl ComponentNestedAnimation {
     Constraint(Constraint),
     Image(ComponentImage),
     NestedHost(ComponentNestedHost),
-    NestedOrigin(ComponentNestedOrigin),
     NestedAnimation(ComponentNestedAnimation),
 }
 
@@ -354,17 +321,8 @@ impl Component {
             Some(value)
         } else { None }
     }
-    fn nested_host(&self) -> Option<&ComponentNestedHost> {
-        if let ComponentData::NestedHost(value) = &self.data { Some(value) } else { None }
-    }
     fn nested_host_mut(&mut self) -> Option<&mut ComponentNestedHost> {
         if let ComponentData::NestedHost(value) = &mut self.data { Some(value) } else { None }
-    }
-    fn nested_origin(&self) -> Option<&ComponentNestedOrigin> {
-        if let ComponentData::NestedOrigin(value) = &self.data { Some(value) } else { None }
-    }
-    fn nested_origin_mut(&mut self) -> Option<&mut ComponentNestedOrigin> {
-        if let ComponentData::NestedOrigin(value) = &mut self.data { Some(value) } else { None }
     }
 }
 
@@ -379,7 +337,7 @@ impl Component {
 }
 
 #[derive(Debug)] struct NestedRuntime {
-    host: u32, origin: Option<u32>, runtime: Box<Runtime>, animations: Vec<u32>,
+    host: u32, runtime: Box<Runtime>, animations: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Copy)] pub(super) enum ColorTarget {
@@ -518,17 +476,7 @@ impl Runtime {
 
             let parent_id = uint(object, property_ids::COMPONENT_PARENTID)?;
             let data = if object.type_id.0 == object_ids::NESTED_ARTBOARD {
-                ComponentData::NestedHost(ComponentNestedHost {
-                    paused: boolean(object, property_ids::ISPAUSED)?,
-                    speed: float(object, property_ids::NESTEDARTBOARD_SPEED)?,
-                    quantize: float(object, property_ids::NESTEDARTBOARD_QUANTIZE)?,
-                    carry: 0.0,
-                })
-            } else if object.type_id.0 == object_ids::NESTED_ARTBOARD_ORIGIN {
-                ComponentData::NestedOrigin(ComponentNestedOrigin(Point {
-                    x: float(object, property_ids::NESTEDARTBOARDORIGIN_ORIGINX)?,
-                    y: float(object, property_ids::NESTEDARTBOARDORIGIN_ORIGINY)?,
-                }))
+                ComponentData::NestedHost(ComponentNestedHost {})
             } else if matches!(object.type_id.0,
                 object_ids::NESTED_SIMPLE_ANIMATION | object_ids::NESTED_REMAP_ANIMATION) {
                 let animation = uint(object, property_ids::NESTEDANIMATION_ANIMATIONID)?;
@@ -754,11 +702,8 @@ impl Runtime {
             let animations = self.components.iter().enumerate().filter_map(|(index, component)|
                 (component.parent == Some(host) && component.nested_animation().is_some())
                     .then_some(index as u32)).collect();
-            let origin = self.components.iter().enumerate().find_map(|(index, component)|
-                (component.parent == Some(host) && component.nested_origin().is_some())
-                    .then_some(index as u32));
             self.nested.push(NestedRuntime {
-                host, origin, runtime: Box::new(runtime), animations
+                host, runtime: Box::new(runtime), animations
             });
         }   Ok(())
     }
@@ -822,8 +767,7 @@ fn collect_image_assets(file: &RiveFile) -> decode::Result<Vec<Option<Arc<[u8]>>
             current = Some(assets.len());
             assets.push(None);
         }
-        object_ids::FONT_ASSET | object_ids::AUDIO_ASSET | object_ids::BLOB_ASSET |
-        object_ids::SCRIPT_ASSET | object_ids::SHADER_ASSET => {
+        object_ids::FONT_ASSET | object_ids::AUDIO_ASSET => {
             current = None;
             assets.push(None);
         }
