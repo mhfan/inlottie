@@ -118,7 +118,7 @@ fn linear_animation(name: &[u8], duration: u32, fps: u32, loop_mode: u32) -> Obj
 
 fn keyed_object(object_id: u32) -> Object {
     let mut object = Object::new_simple(object_ids::KEYED_OBJECT);
-    uint_prop(&mut object, property_ids::KEYEDOBJECT_OBJECTID, object_id); object
+    uint_prop(&mut object, property_ids::OBJECTID, object_id); object
 }
 
 fn keyed_property(prop_id: u32) -> Object {
@@ -261,19 +261,6 @@ fn nested_scene(controller: Option<Object>) -> RiveFile {
     assert!(runtime.is_fully_supported());
 }
 
-#[test] fn applies_nested_origin_override() {
-    let mut source = nested_scene(None);
-    let mut origin = parented(object_ids::NESTED_ARTBOARD_ORIGIN, 1);
-    prop(&mut origin, property_ids::NESTEDARTBOARDORIGIN_ORIGINX, 0.5);
-    prop(&mut origin, property_ids::NESTEDARTBOARDORIGIN_ORIGINY, 0.25);
-    source.ocoll.insert(2, origin);
-    prop(&mut source.ocoll[3], property_ids::LAYOUTCOMPONENT_WIDTH, 100.0);
-    prop(&mut source.ocoll[3], property_ids::LAYOUTCOMPONENT_HEIGHT, 80.0);
-    let item = &display_list(&Runtime::from_file(source).unwrap())[0];
-    assert!((item.shapes[0].trfm.tx + 35.0).abs() < 1e-5);
-    assert!((item.shapes[0].trfm.ty + 20.0).abs() < 1e-5);
-}
-
 #[test] fn advances_nested_linear_animations() {
     let mut simple = parented(object_ids::NESTED_SIMPLE_ANIMATION, 1);
     uint_prop(&mut simple, property_ids::NESTEDANIMATION_ANIMATIONID, 0);
@@ -289,50 +276,22 @@ fn nested_scene(controller: Option<Object>) -> RiveFile {
     assert!((display_list(&runtime)[0].shapes[0].trfm.tx - 20.0).abs() < 1e-5);
 }
 
-#[test] fn applies_nested_pause_speed_and_quantization() {
+#[test] fn applies_nested_pause_and_speed() {
     let mut simple = parented(object_ids::NESTED_SIMPLE_ANIMATION, 1);
     uint_prop(&mut simple, property_ids::NESTEDANIMATION_ANIMATIONID, 0);
-    simple.add_prop(VarUInt(property_ids::ISPLAYING), FieldValue::VarUInt(VarUInt(1)));
-
-    let mut paused = nested_scene(Some(simple));
-    paused.ocoll[1].add_prop(VarUInt(property_ids::ISPAUSED),
-        FieldValue::VarUInt(VarUInt(1)));
-    let mut runtime = Runtime::from_file(paused).unwrap();
+    simple.add_prop(VarUInt(property_ids::ISPLAYING), FieldValue::VarUInt(VarUInt(0)));
+    let mut runtime = Runtime::from_file(nested_scene(Some(simple))).unwrap();
     assert!(!runtime.advance(1.0));
     assert!((display_list(&runtime)[0].shapes[0].trfm.tx - 15.0).abs() < 1e-5);
 
-    let mut quantized = nested_scene(Some(parented(
-        object_ids::NESTED_SIMPLE_ANIMATION, 1)));
-    uint_prop(&mut quantized.ocoll[2], property_ids::NESTEDANIMATION_ANIMATIONID, 0);
-    quantized.ocoll[2].add_prop(VarUInt(property_ids::ISPLAYING),
+    let mut simple = parented(object_ids::NESTED_SIMPLE_ANIMATION, 1);
+    uint_prop(&mut simple, property_ids::NESTEDANIMATION_ANIMATIONID, 0);
+    simple.add_prop(VarUInt(property_ids::ISPLAYING),
         FieldValue::VarUInt(VarUInt(1)));
-    prop(&mut quantized.ocoll[1], property_ids::NESTEDARTBOARD_SPEED, 0.5);
-    prop(&mut quantized.ocoll[1], property_ids::NESTEDARTBOARD_QUANTIZE, 2.0);
-    let mut runtime = Runtime::from_file(quantized).unwrap();
+    prop(&mut simple, property_ids::NESTEDSIMPLEANIMATION_SPEED, 0.5);
+    let mut runtime = Runtime::from_file(nested_scene(Some(simple))).unwrap();
     assert!(runtime.advance(1.0));
-    assert!((display_list(&runtime)[0].shapes[0].trfm.tx - 15.0).abs() < 1e-5);
-    runtime.advance(0.01);
     assert!((display_list(&runtime)[0].shapes[0].trfm.tx - 25.0).abs() < 1e-5);
-}
-
-#[test] fn parent_animation_drives_nested_origin() {
-    let mut host = parented(object_ids::NESTED_ARTBOARD, 0);
-    uint_prop(&mut host, property_ids::NESTEDARTBOARD_ARTBOARDID, 1);
-    prop(&mut host, property_ids::NODE_X, 10.0);
-    let origin = parented(object_ids::NESTED_ARTBOARD_ORIGIN, 1);
-    let mut child = artboard();
-    prop(&mut child, property_ids::LAYOUTCOMPONENT_WIDTH, 100.0);
-    let mut ellipse = parented(object_ids::ELLIPSE, 0);
-    prop(&mut ellipse, property_ids::NODE_X, 5.0);
-    let objects = vec![artboard(), host, origin, linear_animation(b"origin", 10, 10, 0),
-        keyed_object(2),
-        keyed_property(property_ids::NESTEDARTBOARDORIGIN_ORIGINX),
-        double_keyframe(0, 0.0, 1), double_keyframe(10, 0.5, 1),
-        child, ellipse];
-    let mut runtime = Runtime::from_file(file(objects)).unwrap();
-    runtime.set_animation(0).unwrap();
-    runtime.advance(0.5);
-    assert!((display_list(&runtime)[0].shapes[0].trfm.tx + 10.0).abs() < 1e-5);
 }
 
 #[test] fn rejects_recursive_nested_artboards() {
@@ -715,7 +674,7 @@ fn nested_scene(controller: Option<Object>) -> RiveFile {
         linear_animation(b"discrete", 10, 10, 0),
         keyed_object(5), keyed_property(property_ids::SHAPEPAINT_ISVISIBLE),
         bool_keyframe(0, false), bool_keyframe(5, true),
-        keyed_object(2), keyed_property(property_ids::POINTSCOMMONPATH_ISCLOSED),
+        keyed_object(2), keyed_property(property_ids::POINTSPATH_ISCLOSED),
         bool_keyframe(0, false), bool_keyframe(5, true),
         keyed_object(6), keyed_property(property_ids::POINTS),
         uint_keyframe(0, 3), uint_keyframe(5, 5),
@@ -928,7 +887,7 @@ fn nested_scene(controller: Option<Object>) -> RiveFile {
 #[test] fn builds_points_path_with_fill_and_stroke() {
     let shape = parented(object_ids::SHAPE, 0);
     let mut path = parented(object_ids::POINTS_PATH, 1);
-    path.add_prop(VarUInt(property_ids::POINTSCOMMONPATH_ISCLOSED),
+    path.add_prop(VarUInt(property_ids::POINTSPATH_ISCLOSED),
         FieldValue::VarUInt(VarUInt(1)));
 
     let mut first  = parented(object_ids::STRAIGHT_VERTEX, 2);

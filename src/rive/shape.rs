@@ -122,7 +122,7 @@ impl Runtime {
             let object = &self.file.ocoll[self.components[index].obj_idx as usize];
             match object.type_id.0 {
                 object_ids::POINTS_PATH => {
-                    let closed = boolean(object, property_ids::POINTSCOMMONPATH_ISCLOSED)?;
+                    let closed = boolean(object, property_ids::POINTSPATH_ISCLOSED)?;
                     let vertices = mem::take(&mut vertices[index]);
                     self.components[index].data =
                         super::ComponentData::Geometry(ComponentGeom::Points {
